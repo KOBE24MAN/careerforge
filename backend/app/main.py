@@ -2,17 +2,24 @@ from __future__ import annotations
 
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 
 from .careerforge import generate_application, parse_jd
 from .database import initialize_database, save_application, save_artifact
 from .latex import artifact_file, create_artifacts, render_resume
 from .llm import LLMError, test_provider
-from .models import CompileRequest, GenerateRequest, JDParseRequest, ProviderConfig
+from .models import (
+    CompileRequest,
+    CompileResponse,
+    GenerateRequest,
+    GenerateResponse,
+    JDParseRequest,
+    ProviderConfig,
+)
 
 
 @asynccontextmanager
@@ -72,7 +79,7 @@ async def parse_job(request: JDParseRequest) -> dict:
         raise HTTPException(status_code=502, detail=f"Could not retrieve the job page: {exc}") from exc
 
 
-@app.post("/api/generate")
+@app.post("/api/generate", response_model=GenerateResponse)
 async def generate(request: GenerateRequest) -> dict:
     try:
         result = await generate_application(
@@ -80,6 +87,7 @@ async def generate(request: GenerateRequest) -> dict:
             request.candidate,
             request.job,
             request.resume_language,
+            parsed_jd=request.parsed_jd,
         )
         latex_source = render_resume(
             request.candidate.model_dump(),
@@ -87,7 +95,8 @@ async def generate(request: GenerateRequest) -> dict:
             result["resume"],
             request.resume_language,
         )
-        artifacts = create_artifacts(
+        artifacts = await run_in_threadpool(
+            create_artifacts,
             latex_source,
             request.candidate.name,
             result["application_id"],
@@ -110,7 +119,7 @@ async def generate(request: GenerateRequest) -> dict:
     return result
 
 
-@app.post("/api/compile")
+@app.post("/api/compile", response_model=CompileResponse)
 def compile_latex(request: CompileRequest) -> dict:
     try:
         return create_artifacts(

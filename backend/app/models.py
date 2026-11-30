@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-
 
 ProviderName = Literal["offline", "deepseek", "openai", "openrouter", "custom"]
 ResumeLanguage = Literal["en", "zh"]
@@ -66,15 +65,12 @@ class JDParseRequest(BaseModel):
     text: str | None = ""
 
 
-class ProviderTestRequest(BaseModel):
-    provider: ProviderConfig
-
-
 class GenerateRequest(BaseModel):
     provider: ProviderConfig = Field(default_factory=ProviderConfig)
     candidate: CandidateInput
     job: JobInput
     resume_language: ResumeLanguage = "en"
+    parsed_jd: dict[str, Any] | None = None
 
 
 class CompileRequest(BaseModel):
@@ -98,15 +94,53 @@ class RequirementMapping(BaseModel):
 
 
 class ResumePatch(BaseModel):
-    field: str
-    before: str
-    after: str
-    supporting_fact_ids: list[str]
-    rationale: str
+    section: str
+    original: str
+    rewritten: str
+    fact_ids: list[str]
+    requirement_ids: list[str] = Field(default_factory=list)
+    rationale: str = ""
 
 
 class InterviewQuestion(BaseModel):
+    category: str
+    difficulty: str
     question: str
-    why: str
-    fact_ids: list[str] = Field(default_factory=list)
-    answer_outline: list[str] = Field(default_factory=list)
+    why_asked: str
+    expected_points: list[str] = Field(default_factory=list)
+
+
+class TraceStep(BaseModel):
+    node: str
+    status: str
+    detail: str
+
+
+class CompileResponse(BaseModel):
+    artifact_id: str
+    tex_url: str
+    zip_url: str
+    pdf_url: str | None = None
+    compile_warning: str | None = None
+
+
+class GenerateResponse(BaseModel):
+    application_id: str
+    match_score: int
+    direct_matches: int
+    gaps: list[str]
+    patches: list[ResumePatch]
+    resume: dict[str, Any]
+    interview_questions: list[InterviewQuestion]
+    requirements: list[Requirement]
+    mappings: list[RequirementMapping]
+    trace: list[TraceStep]
+    critic_rejected: int = 0
+    warning: str | None = None
+    resume_language: ResumeLanguage
+    latex_source: str
+    artifact_id: str
+    tex_url: str
+    zip_url: str
+    pdf_url: str | None = None
+    compile_warning: str | None = None

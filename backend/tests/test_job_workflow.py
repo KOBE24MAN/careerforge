@@ -1,6 +1,5 @@
 import asyncio
 import json
-from pathlib import Path
 import sqlite3
 import time
 from zipfile import ZipFile
@@ -8,7 +7,8 @@ from zipfile import ZipFile
 import pytest
 from pydantic import ValidationError
 
-from app import job_workflow as workflow, latex
+from app import job_workflow as workflow
+from app import latex
 from app.careerforge import generate_application
 from app.models import CandidateInput, JobInput, ProviderConfig
 
@@ -74,7 +74,7 @@ def test_profile_rejects_invalid_references(inputs, change):
 
 
 def test_init_refuses_overwrite_and_validation_has_no_side_effects(inputs):
-    root, profile, openings = inputs
+    root, _profile, openings = inputs
     before = (root / "candidate.json").read_bytes()
     with pytest.raises(ValueError, match="overwrite"):
         workflow.initialize_workflow(root)

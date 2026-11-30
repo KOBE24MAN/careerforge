@@ -2,17 +2,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
+import shutil
+import sqlite3
+import time
 from collections import Counter
 from contextlib import closing
 from datetime import date
 from hashlib import sha256
-import json
 from os.path import relpath
 from pathlib import Path
-import shutil
-import sqlite3
 from tempfile import NamedTemporaryFile
-import time
 from typing import Literal
 from uuid import uuid4
 
@@ -21,7 +21,6 @@ from pydantic import BaseModel, Field, HttpUrl, ValidationError, model_validator
 from .careerforge import generate_application
 from .latex import TEMPLATE_DIR, create_artifacts, render_resume
 from .models import CandidateInput, Fact, JobInput, ProviderConfig, ResumeLanguage
-
 
 GENERATION_LEASE_SECONDS = 15 * 60
 

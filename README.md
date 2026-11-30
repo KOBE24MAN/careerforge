@@ -124,11 +124,22 @@ scripts/                 Windows setup, run, and check scripts
 
 ## Verification
 
+Windows:
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\check.ps1
 ```
 
-The check script runs lint, TypeScript, one production build with a rendered-HTML smoke test, and backend regression tests. Backend tests use temporary databases/artifacts and mock compilation, so they need neither API keys nor TeX downloads. Actual PDF generation requires the compiler environment described above.
+Linux / macOS:
+
+```bash
+make setup
+make check
+```
+
+To run backend tests directly, run them from `backend/` after installing `backend/requirements-dev.txt` (`cd backend && python -m pytest && ruff check app tests`).
+
+The check script runs frontend lint, TypeScript, one production build with a rendered-HTML smoke test, backend Ruff lint, and backend regression tests. Backend tests use temporary databases/artifacts and mock compilation, so they need neither API keys nor TeX downloads. Actual PDF generation requires the compiler environment described above.
 
 A strong interview demo is:
 

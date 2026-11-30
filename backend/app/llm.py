@@ -3,18 +3,23 @@ from __future__ import annotations
 import json
 import re
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urlparse
 
 import httpx
 
 from .models import ProviderConfig
 from .prompts import SYSTEM_PROMPT
 
-
 DEFAULT_BASES = {
     "deepseek": "https://api.deepseek.com",
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
+}
+PROVIDER_LABELS = {
+    "deepseek": "DeepSeek",
+    "openai": "OpenAI",
+    "openrouter": "OpenRouter",
+    "custom": "Custom provider",
 }
 
 
@@ -23,9 +28,12 @@ class LLMError(RuntimeError):
 
 
 def _endpoint(config: ProviderConfig) -> str:
-    base = (config.base_url or DEFAULT_BASES.get(config.provider, "")).rstrip("/")
+    base = (config.base_url or DEFAULT_BASES.get(config.provider, "")).strip().rstrip("/")
     if not base:
         raise LLMError("A base URL is required for the custom provider.")
+    parsed = urlparse(base)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise LLMError("Provider base URL must be a valid http:// or https:// URL.")
     if base.endswith("/chat/completions"):
         return base
     return f"{base}/chat/completions"
@@ -66,8 +74,9 @@ async def chat(config: ProviderConfig, messages: list[dict[str, str]], *, json_m
                 if response.status_code >= 400:
                     detail = response.text[:400]
                     if response.status_code == 401:
+                        label = PROVIDER_LABELS.get(config.provider, config.provider)
                         raise LLMError(
-                            "DeepSeek authentication failed (HTTP 401). Re-enter a newly created API key."
+                            f"{label} authentication failed (HTTP 401). Check or re-enter your API key."
                         )
                     raise LLMError(f"Provider returned HTTP {response.status_code}: {detail}")
 

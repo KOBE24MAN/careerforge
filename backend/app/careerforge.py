@@ -8,19 +8,34 @@ from typing import Any
 from .llm import LLMError, json_completion
 from .models import CandidateInput, JobInput, ProviderConfig
 from .prompts import JD_SCHEMA_PROMPT, TAILOR_SCHEMA_PROMPT
-from .scraper import deterministic_parse, extract_keywords, fetch_job_page
+from .scraper import (
+    KEYWORD_STOPWORDS,
+    KEYWORD_TOKEN_RE,
+    deterministic_parse,
+    extract_keywords,
+    extract_tech_terms,
+    fetch_job_page,
+)
+
+WORD_RE = KEYWORD_TOKEN_RE
+STOPWORDS = KEYWORD_STOPWORDS
+NUMERIC_CLAIM_RE = re.compile(
+    r"(?<![0-9.])\d+(?:,\d{3})*(?:\.\d+)?"
+    r"(?:\s*(?:%|‰|(?:[kmbwx]|ms|gb|mb|tb|qps|rps)(?![A-Za-z])|万|千|亿|倍))?\+?",
+    re.IGNORECASE,
+)
 
 
-WORD_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+#./-]{1,}")
-STOPWORDS = {
-    "and", "the", "with", "for", "from", "that", "this", "into", "your", "you",
-    "our", "are", "have", "has", "will", "using", "built", "created", "implemented",
-    "experience", "skills", "role", "work", "team", "candidate", "preferred", "required",
-}
+def _extract_numeric_claims(text: str) -> set[str]:
+    return {
+        re.sub(r"\s+", "", match.group(0).lower()).replace(",", "")
+        for match in NUMERIC_CLAIM_RE.finditer(text)
+    }
 
 
 def _tokens(text: str) -> set[str]:
-    tokens = {word.lower() for word in WORD_RE.findall(text) if word.lower() not in STOPWORDS}
+    tokens = {word.lower() for word in WORD_RE.findall(text) if len(word) >= 2 and word.lower() not in STOPWORDS}
+    tokens.update(extract_tech_terms(text))
     for run in re.findall(r"[\u4e00-\u9fff]{2,}", text):
         for size in (2, 3, 4):
             tokens.update(run[index:index + size] for index in range(max(0, len(run) - size + 1)))
@@ -94,15 +109,15 @@ def _map_requirements(parsed_jd: dict[str, Any], facts: list[dict[str, Any]]) ->
     mappings = []
     for req in parsed_jd.get("requirements", []):
         req_tokens = _tokens(req["text"] + " " + " ".join(req.get("keywords", [])))
-        scored: list[tuple[float, str]] = []
-        for fact in facts:
+        scored: list[tuple[float, int, str]] = []
+        for idx, fact in enumerate(facts):
             fact_tokens = _tokens(fact["claim"])
             overlap = req_tokens & fact_tokens
             score = len(overlap) / max(1, min(len(req_tokens), 8))
             if overlap:
-                scored.append((score, fact["fact_id"]))
-        scored.sort(reverse=True)
-        ids = [fact_id for score, fact_id in scored[:3] if score >= 0.08]
+                scored.append((score, idx, fact["fact_id"]))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        ids = [fact_id for score, _, fact_id in scored[:3] if score >= 0.08]
         best = scored[0][0] if scored else 0.0
         coverage = "strong" if best >= 0.28 else "partial" if ids else "gap"
         mappings.append({
@@ -157,22 +172,32 @@ def _grounded_patches(
     return patches
 
 
-def _validate_llm_pack(raw: dict[str, Any], facts: list[dict[str, Any]], mappings: list[dict[str, Any]]) -> dict[str, Any]:
+def _validate_llm_pack(
+    raw: dict[str, Any],
+    facts: list[dict[str, Any]],
+    mappings: list[dict[str, Any]],
+) -> dict[str, Any]:
     fact_lookup = {fact["fact_id"]: fact["claim"] for fact in facts}
     req_ids = {mapping["requirement_id"] for mapping in mappings}
     safe_patches = []
+    rejected = 0
     for item in raw.get("patches", [])[:7]:
         if not isinstance(item, dict):
+            rejected += 1
             continue
         ids = [str(x) for x in item.get("supporting_fact_ids", item.get("fact_ids", []))]
         if not ids or any(fact_id not in fact_lookup for fact_id in ids):
+            rejected += 1
             continue
         rewritten = str(item.get("after", item.get("rewritten", ""))).strip()
         if not rewritten:
+            rejected += 1
             continue
         source = " ".join(fact_lookup[fact_id] for fact_id in ids)
-        # A simple deterministic critic: all numeric claims must already exist in evidence.
-        if not set(re.findall(r"\b\d+(?:\.\d+)?%?\b", rewritten)).issubset(set(re.findall(r"\b\d+(?:\.\d+)?%?\b", source))):
+        # Deterministic critic: all numeric claims (including CJK and unit-suffixed numbers)
+        # must already exist in the cited verified facts.
+        if not _extract_numeric_claims(rewritten).issubset(_extract_numeric_claims(source)):
+            rejected += 1
             continue
         linked = [str(x) for x in item.get("requirement_ids", []) if str(x) in req_ids]
         if not linked:
@@ -187,7 +212,7 @@ def _validate_llm_pack(raw: dict[str, Any], facts: list[dict[str, Any]], mapping
             "requirement_ids": linked[:3],
             "rationale": str(item.get("rationale", "Grounded rewrite."))[:400],
         })
-    return {"patches": safe_patches}
+    return {"patches": safe_patches, "rejected": rejected}
 
 
 def _interview_questions(
@@ -269,6 +294,16 @@ def _interview_questions(
     return questions[:10]
 
 
+def _format_degree(raw_degree: str, raw_major: str, language: str) -> str:
+    degree = raw_degree.strip()
+    major = raw_major.strip()
+    if major and major.lower() not in degree.lower():
+        if language == "zh":
+            return f"{degree}（{major}）" if degree else major
+        return f"{degree} in {major}" if degree else major
+    return degree
+
+
 def _resume_document(
     candidate: CandidateInput,
     job: JobInput,
@@ -279,14 +314,16 @@ def _resume_document(
     bullets = [patch["rewritten"] for patch in patches]
     midpoint = min(3, max(1, len(bullets) // 2))
     evidence_text = " ".join(fact.claim for fact in candidate.facts if fact.verified)
-    candidate_terms = set(extract_keywords(evidence_text, 30))
+    candidate_tech = extract_tech_terms(evidence_text)
+    candidate_terms = set(candidate_tech) | set(extract_keywords(evidence_text, 30))
     target_terms = parsed_jd.get("keywords", [])
-    skills = [term for term in target_terms if term in candidate_terms or term.lower() in evidence_text.lower()]
+    skills = [term for term in target_terms if term in candidate_terms]
+    for term in candidate_tech:
+        if term not in skills:
+            skills.append(term)
     if not skills:
         skills = extract_keywords(evidence_text, 12)
-    degree = candidate.degree.strip()
-    if candidate.major and candidate.major.lower() not in degree.lower():
-        degree = f"{degree}（{candidate.major}）" if language == "zh" else f"{degree} in {candidate.major}".strip(" in")
+    degree = _format_degree(candidate.degree, candidate.major, language)
     target_role = candidate.target_role.strip() or job.title
     education = []
     if candidate.school:
@@ -295,13 +332,7 @@ def _resume_document(
             "degree": degree,
             "dates": candidate.graduation,
         })
-    undergraduate_degree = candidate.undergraduate_degree.strip()
-    if candidate.undergraduate_major and candidate.undergraduate_major.lower() not in undergraduate_degree.lower():
-        undergraduate_degree = (
-            f"{undergraduate_degree}（{candidate.undergraduate_major}）"
-            if language == "zh"
-            else f"{undergraduate_degree} in {candidate.undergraduate_major}".strip(" in")
-        )
+    undergraduate_degree = _format_degree(candidate.undergraduate_degree, candidate.undergraduate_major, language)
     if candidate.undergraduate_school:
         education.append({
             "institution": candidate.undergraduate_school,
@@ -341,35 +372,45 @@ async def generate_application(
     candidate: CandidateInput,
     job: JobInput,
     resume_language: str = "en",
+    parsed_jd: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     facts = [fact.model_dump() for fact in candidate.facts if fact.verified]
     if not facts:
         raise ValueError("Add at least one verified fact before generating an application pack.")
 
     trace = [{"node": "Fact ledger", "status": "complete", "detail": f"{len(facts)} verified facts loaded"}]
-    parsed_jd = await parse_jd(provider, text=job.description)
-    trace.append({"node": "JD parser", "status": "complete", "detail": f"{len(parsed_jd['requirements'])} requirements extracted"})
-    mappings = _map_requirements(parsed_jd, facts)
+    if parsed_jd and isinstance(parsed_jd, dict) and parsed_jd.get("requirements"):
+        jd_data = _normalize_jd(parsed_jd, job.description)
+        trace.append({"node": "JD parser", "status": "reused", "detail": f"{len(jd_data['requirements'])} parsed requirements reused"})
+    else:
+        jd_data = await parse_jd(provider, text=job.description)
+        trace.append({"node": "JD parser", "status": "complete", "detail": f"{len(jd_data['requirements'])} requirements extracted"})
+
+    mappings = _map_requirements(jd_data, facts)
     strong_or_partial = sum(1 for item in mappings if item["coverage"] != "gap")
     gaps = [item["requirement"] for item in mappings if item["coverage"] == "gap"]
     trace.append({"node": "Evidence matcher", "status": "complete", "detail": f"{strong_or_partial} covered | {len(gaps)} gaps"})
 
     patches = _grounded_patches(mappings, facts, resume_language)
-    llm_warning = parsed_jd.get("warning")
+    llm_warning = jd_data.get("warning")
+    critic_rejected = 0
     if provider.api_key and provider.provider != "offline":
         prompt = (
             f"{TAILOR_SCHEMA_PROMPT}\n\n"
             f"Target company: {job.company}\nTarget role: {job.title}\n"
             f"Required candidate-facing output language: {'Simplified Chinese' if resume_language == 'zh' else 'English'}.\n"
             "For Simplified Chinese, use concise Chinese internet-company resume style: action first, engineering detail second, verified result last.\n"
-            f"Parsed requirements: {json.dumps(parsed_jd['requirements'], ensure_ascii=False)}\n"
+            f"Parsed requirements: {json.dumps(jd_data['requirements'], ensure_ascii=False)}\n"
             f"Verified facts: {json.dumps(facts, ensure_ascii=False)}"
         )
         try:
             llm_pack = _validate_llm_pack(await json_completion(provider, prompt), facts, mappings)
+            critic_rejected += llm_pack["rejected"]
             if llm_pack["patches"]:
                 patches = llm_pack["patches"]
-            trace.append({"node": "LLM rewriter", "status": "complete", "detail": f"{len(patches)} candidate-specific rewrites"})
+                trace.append({"node": "LLM rewriter", "status": "complete", "detail": f"{len(patches)} candidate-specific rewrites"})
+            else:
+                trace.append({"node": "LLM rewriter", "status": "fallback", "detail": "All LLM rewrites failed verification; deterministic engine used"})
         except LLMError as exc:
             llm_warning = f"LLM rewrite unavailable; grounded deterministic rewrite used ({exc})."
             trace.append({"node": "LLM rewriter", "status": "fallback", "detail": "Provider call failed; deterministic engine used"})
@@ -377,15 +418,27 @@ async def generate_application(
         trace.append({"node": "Grounded rewriter", "status": "complete", "detail": f"{len(patches)} deterministic rewrites"})
 
     # Final critic enforces ID existence and numeric grounding.
-    safe = _validate_llm_pack({"patches": [{
+    final_check = _validate_llm_pack({"patches": [{
         "section": p["section"], "before": p["original"], "after": p["rewritten"],
         "supporting_fact_ids": p["fact_ids"], "requirement_ids": p["requirement_ids"],
         "rationale": p.get("rationale", ""),
-    } for p in patches]}, facts, mappings)["patches"]
-    patches = safe or _grounded_patches(mappings, facts, resume_language)
-    trace.append({"node": "Evidence critic", "status": "pass", "detail": "0 unknown fact IDs or unsupported numeric claims"})
+    } for p in patches]}, facts, mappings)
+    critic_rejected += final_check["rejected"]
+    patches = final_check["patches"] or _grounded_patches(mappings, facts, resume_language)
+    if critic_rejected:
+        trace.append({
+            "node": "Evidence critic",
+            "status": "filtered",
+            "detail": f"{critic_rejected} unsupported rewrite(s) rejected; {len(patches)} verified",
+        })
+    else:
+        trace.append({
+            "node": "Evidence critic",
+            "status": "pass",
+            "detail": f"{len(patches)} rewrites verified; 0 unknown fact IDs or unsupported numeric claims",
+        })
 
-    resume = _resume_document(candidate, job, parsed_jd, patches, resume_language)
+    resume = _resume_document(candidate, job, jd_data, patches, resume_language)
     questions = _interview_questions(job, mappings, facts, resume_language)
     weighted = sum(1.0 if item["coverage"] == "strong" else 0.55 if item["coverage"] == "partial" else 0 for item in mappings)
     match_score = round(100 * weighted / max(1, len(mappings)))
@@ -397,9 +450,10 @@ async def generate_application(
         "patches": patches,
         "resume": resume,
         "interview_questions": questions,
-        "requirements": parsed_jd["requirements"],
+        "requirements": jd_data["requirements"],
         "mappings": mappings,
         "trace": trace,
+        "critic_rejected": critic_rejected,
         "warning": llm_warning,
         "resume_language": resume_language,
     }

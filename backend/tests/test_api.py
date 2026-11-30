@@ -75,3 +75,45 @@ def test_chinese_resume_generate_end_to_end():
     assert "专业概述" in data["latex_source"]
     assert data["resume"]["summary"].startswith("软件工程硕士")
     assert data["interview_questions"][0]["category"] in {"技术深挖", "能力缺口"}
+
+
+def test_compile_endpoint_rejects_unsafe_latex():
+    with TestClient(app) as client:
+        response = client.post("/api/compile", json={
+            "latex_source": r"\documentclass{article}\usepackage{listings}\begin{document}\lstinputlisting{/etc/passwd}\end{document}",
+            "candidate_name": "Candidate",
+        })
+    assert response.status_code == 422
+
+
+def test_generate_endpoint_accepts_preparsed_jd():
+    with TestClient(app) as client:
+        response = client.post("/api/generate", json={
+            "provider": {"provider": "offline", "model": "offline"},
+            "candidate": {
+                "name": "Candidate",
+                "degree": "BSc",
+                "major": "Information",
+                "facts": [
+                    {"fact_id": "FACT-a1b2c3", "claim": "Built a Python FastAPI service.", "verified": True},
+                ],
+            },
+            "job": {
+                "company": "Acme",
+                "title": "Backend Engineer",
+                "description": "Experience with Python and FastAPI backend services is required.",
+            },
+            "parsed_jd": {
+                "summary": "Backend role",
+                "requirements": [
+                    {"requirement_id": "R1", "text": "Python and FastAPI", "priority": "must", "keywords": ["python", "fastapi"]}
+                ],
+                "responsibilities": [],
+                "keywords": ["python", "fastapi"],
+            },
+        })
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["critic_rejected"] == 0
+    assert "BSc in Information" in data["resume"]["summary"]
+    assert any(step["node"] == "JD parser" and step["status"] == "reused" for step in data["trace"])

@@ -3,10 +3,9 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
-
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 DB_PATH = Path(os.getenv("CAREERFORGE_DB_PATH", BASE_DIR / "data" / "careerforge.db"))

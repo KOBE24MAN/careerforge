@@ -8,7 +8,7 @@ if (-not (Test-Path ".venv")) {
 }
 & ".\.venv\Scripts\python.exe" -m pip install --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-& ".\.venv\Scripts\python.exe" -m pip install -r ".\backend\requirements.txt"
+& ".\.venv\Scripts\python.exe" -m pip install -r ".\backend\requirements-dev.txt"
 if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
 npm ci
 if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
