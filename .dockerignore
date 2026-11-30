@@ -1,0 +1,14 @@
+node_modules
+.vinext
+.git
+.venv
+backend/artifacts/*
+backend/data/*.db*
+__pycache__
+.pytest_cache
+.wrangler
+.local
+.env
+.env.*
+*.log
+*.sqlite3*

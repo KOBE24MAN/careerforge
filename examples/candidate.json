@@ -1,0 +1,16 @@
+{
+  "name": "Demo Candidate",
+  "email": "candidate@example.com",
+  "phone": "+61 400 000 000",
+  "location": "Perth, WA",
+  "school": "Example University",
+  "degree": "Master",
+  "major": "Software Engineering",
+  "graduation": "2026",
+  "facts": [
+    {"fact_id": "FACT-001", "claim": "Built a revision-aware semiconductor RAG agent using Python and FastAPI.", "verified": true},
+    {"fact_id": "FACT-002", "claim": "Implemented BM25 and dense retrieval with reciprocal-rank fusion.", "verified": true},
+    {"fact_id": "FACT-003", "claim": "Created a deterministic evaluation suite and prompt-injection quarantine.", "verified": true},
+    {"fact_id": "FACT-004", "claim": "Packaged a local Python service with Docker and documented setup steps.", "verified": true}
+  ]
+}

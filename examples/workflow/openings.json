@@ -1,0 +1,27 @@
+[
+  {
+    "company": "Example Software",
+    "title": "Graduate AI Engineer",
+    "location": "Hong Kong",
+    "reference": "DEMO-AI-001",
+    "source_url": "https://example.com/careers/ai-engineer",
+    "apply_url": "https://example.com/careers/ai-engineer",
+    "description": "Build Python FastAPI retrieval services with source citations. Add deterministic evaluation tests and package applications with Docker. Kubernetes experience is preferred.",
+    "eligibility_note": "Fictional opening for a local demo; this is not an active job listing.",
+    "prepare": true,
+    "portfolio": "general",
+    "resume_language": "en"
+  },
+  {
+    "company": "Example Finance",
+    "title": "金融 AI 工程师（演示）",
+    "location": "深圳",
+    "reference": "DEMO-FIN-001",
+    "source_url": "https://example.com/careers/finance-ai",
+    "description": "Build filing retrieval with page citations and evaluate prediction strategies using rolling splits, leakage checks, synthetic data, and transaction costs. 岗位重视证据引用与策略评测。",
+    "eligibility_note": "虚构示例岗位。示例事实为英文；中文模板不会自动翻译事实。",
+    "prepare": true,
+    "portfolio": "finance",
+    "resume_language": "zh"
+  }
+]

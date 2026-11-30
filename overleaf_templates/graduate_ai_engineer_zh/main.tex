@@ -1,0 +1,132 @@
+% !TeX program = xelatex
+% CareerForge original template for Chinese campus applications.
+% Fictional template content; replace all claims with personally verified evidence.
+% Replace the variables below and delete any claim you cannot defend in an interview.
+\documentclass[10pt,a4paper,fontset=fandol]{ctexart}
+
+\usepackage[left=1.35cm,right=1.35cm,top=1.05cm,bottom=1.05cm]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+
+% ---------- Edit these fields first ----------
+\newcommand{\CandidateName}{示例同学}
+\newcommand{\TargetRole}{AI Agent / 大模型应用 / 后端开发工程师}
+\newcommand{\Phone}{+86 138-0000-0000}
+\newcommand{\Email}{candidate@example.com}
+\newcommand{\Location}{深圳 / 香港 / 广州（可调整）}
+\newcommand{\GitHubText}{github.com/your-name}
+\newcommand{\GitHubURL}{https://github.com/your-name}
+% Optional portrait: upload a file named cv.jpg. The template also compiles without it.
+
+% ---------- Visual system ----------
+\definecolor{navy}{HTML}{153E5C}
+\definecolor{ink}{HTML}{17212B}
+\definecolor{muted}{HTML}{5D6975}
+\definecolor{rule}{HTML}{8CA5B8}
+\color{ink}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\setlist[itemize]{
+  leftmargin=1.35em,
+  itemsep=1.2pt,
+  topsep=2pt,
+  parsep=0pt,
+  partopsep=0pt,
+  label=\textcolor{navy}{\small\textbullet}
+}
+
+\newcommand{\cvsection}[1]{%
+  \vspace{5.5pt}%
+  {\zihao{-4}\bfseries\color{navy}#1}\par
+  \vspace{1.5pt}\color{rule}\rule{\linewidth}{0.65pt}\color{ink}\vspace{1pt}%
+}
+
+\newcommand{\datedheading}[2]{%
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries}X >{\raggedleft\arraybackslash}p{3.0cm}@{}}
+    #1 & {\small\color{muted}#2}
+  \end{tabularx}%
+}
+
+\newcommand{\techline}[1]{{\small\color{muted}\textbf{技术栈：}#1}\par}
+
+\begin{document}
+
+% ---------- Header: portrait is optional ----------
+\IfFileExists{cv.jpg}{%
+  \begin{minipage}[c]{0.79\linewidth}
+    {\zihao{2}\bfseries \CandidateName}\hspace{0.7em}{\zihao{-4}\color{navy}\TargetRole}\par
+    \vspace{5pt}
+    {\small \Phone\quad | \quad\href{mailto:\Email}{\Email}\quad | \quad\Location}\par
+    \vspace{3pt}
+    {\small \href{\GitHubURL}{\GitHubText}}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.16\linewidth}
+    \raggedleft\includegraphics[width=2.35cm,height=3.0cm,keepaspectratio]{cv.jpg}
+  \end{minipage}
+}{%
+  \begin{center}
+    {\zihao{2}\bfseries \CandidateName}\hspace{0.7em}{\zihao{-4}\color{navy}\TargetRole}\par
+    \vspace{5pt}
+    {\small \Phone\quad | \quad\href{mailto:\Email}{\Email}\quad | \quad\Location}\par
+    \vspace{2pt}
+    {\small \href{\GitHubURL}{\GitHubText}}
+  \end{center}
+}
+
+\cvsection{个人优势}
+\begin{itemize}
+  \item 示例大学软件工程硕士应届生，围绕 AI Agent、RAG 与 Python 后端完成多个可运行项目，能够从需求分析推进到 API、评测、界面与交付物。
+  \item 重视可验证性：生成内容必须绑定候选人事实或检索证据；对缺失能力明确标记，不通过大模型虚构指标、技术栈或项目成果。
+\end{itemize}
+
+\cvsection{教育背景}
+\datedheading{示例大学（Example University）}{2024 -- 2026}
+{\small 软件工程硕士 \quad | \quad 珀斯，澳大利亚}\par
+% 可选：仅保留与岗位相关且成绩真实的课程、GPA、奖学金。
+{\small\color{muted}相关方向：软件架构、云计算、数据工程、机器学习、项目管理（请按真实课程修改）}
+
+\cvsection{项目经历}
+
+\datedheading{CareerForge｜证据约束简历与面试 Agent}{2026}
+\techline{Python, FastAPI, React, TypeScript, DeepSeek V4, Jinja2, XeLaTeX, SQLite}
+\begin{itemize}
+  \item 设计“事实账本 $\rightarrow$ JD 解析 $\rightarrow$ 需求匹配 $\rightarrow$ 受约束改写 $\rightarrow$ 证据审查”工作流，将每条简历改写关联至已核验经历，未覆盖要求保留为能力缺口。
+  \item 实现通用 JD 分层解析：支持 Schema.org JobPosting、内嵌 JSON、服务端 HTML 与动态站点适配器；受限页面提供粘贴文本回退，不把单一公司逻辑耦合到简历模板。
+  \item 接入 DeepSeek V4 与 OpenAI-compatible API，提供中英文简历、可选头像、LaTeX 编辑和 Overleaf ZIP；通过后端测试及前端生产构建验证核心链路。
+\end{itemize}
+
+\datedheading{SpecForge｜半导体技术文档 RAG Agent}{2026}
+\techline{Python, FastAPI, BM25, Dense Retrieval, RRF, QLoRA, PyTorch}
+\begin{itemize}
+  \item 面向多版本半导体技术文档构建混合检索流程，融合 BM25 与向量召回，并使用 Reciprocal Rank Fusion 统一排序，输出可追溯证据引用。
+  \item 建立版本过滤、证据账本、固定评测集与提示词注入隔离机制；对无法由文档支持的技术结论拒绝生成，降低错误版本和无依据回答风险。
+  \item 完成 Qwen3-4B 路由任务的 QLoRA 冒烟训练与适配器加载验证，沉淀可复现的 Colab 训练命令、数据划分和安全跳过路径。
+\end{itemize}
+
+\datedheading{OpsPilot｜企业事件调查 Agent}{2026}
+\techline{Python, Incident Analysis, Tool Calling, HTML Reporting, Evaluation}
+\begin{itemize}
+  \item 将告警、日志与事件时间线组织为可审计调查流程，区分事实、推断与待验证假设，生成包含引用和处置建议的 HTML 调查报告。
+  \item 以可替换模型接口支持 DeepSeek 等服务，并提供离线演示数据和确定性检查，使项目在无付费 API 时仍可展示完整工作流。
+\end{itemize}
+
+\cvsection{专业技能}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{navy}}p{2.15cm} X@{}}
+编程与后端 & Python，FastAPI，Pydantic，HTTP API，SQLite，Pytest \\
+AI 工程 & LLM Agent，RAG，BM25/向量检索，提示词工程，结构化输出，QLoRA \\
+前端与交付 & TypeScript，React，HTML/CSS，Jinja2，XeLaTeX，Overleaf \\
+工程工具 & Git，Docker，Colab，自动化测试，日志诊断，技术文档 \\
+语言 & 中文（母语），英文（可进行技术沟通；请补充真实语言成绩）
+\end{tabularx}
+
+% ---------- Optional modules ----------
+% 有真实实习、论文、竞赛或奖学金时，优先替换较弱的第三个项目，不要把简历扩成两页。
+% 不要填写无法在面试中解释的百分比、并发量、准确率或“精通”类表述。
+
+\end{document}

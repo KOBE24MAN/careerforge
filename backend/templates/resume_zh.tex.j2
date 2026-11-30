@@ -1,0 +1,133 @@
+% !TeX program = xelatex
+\documentclass[UTF8,10pt,a4paper,fontset=fandol]{ctexart}
+
+\usepackage[left=1.10cm,right=1.10cm,top=0.70cm,bottom=0.70cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{153E5C}
+\definecolor{ink}{HTML}{17212B}
+\definecolor{muted}{HTML}{586775}
+\definecolor{rulecolor}{HTML}{8CA5B8}
+
+\color{ink}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{0pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\AtBeginDocument{\fontsize{9.0pt}{10.5pt}\selectfont}
+
+\setlist[itemize]{
+  leftmargin=1.2em,
+  itemsep=0.15pt,
+  topsep=0.5pt,
+  parsep=0pt,
+  partopsep=0pt,
+  label=\textcolor{navy}{\scriptsize\textbullet}
+}
+
+{% raw %}
+\newcommand{\cvsection}[1]{%
+  \vspace{2.8pt}%
+  {\fontsize{11.3pt}{12.5pt}\selectfont\bfseries\color{navy}#1}\par
+  \vspace{0.4pt}%
+  {\color{rulecolor}\rule{\linewidth}{0.6pt}}\par
+  \vspace{0.1pt}%
+}
+
+\newcommand{\datedheading}[2]{%
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries}X>{\raggedleft\arraybackslash}p{3.3cm}@{}}
+    #1 & {\small\color{muted}#2}
+  \end{tabularx}%
+}
+
+\newcommand{\techline}[1]{%
+  {\fontsize{8.2pt}{9.3pt}\selectfont\color{muted}\textbf{技术与工具：}#1}\par
+}
+{% endraw %}
+
+\begin{document}
+\enlargethispage{2\baselineskip}
+
+{% if candidate.get('avatar_data_url') %}
+\begin{minipage}[c]{0.78\linewidth}
+  {\fontsize{19.5pt}{21pt}\selectfont\bfseries {{ candidate.name|tex }}}\par
+  \vspace{1.3pt}
+  {\fontsize{10.5pt}{12pt}\selectfont\color{navy}{{ candidate.get('target_role')|default(job.title, true)|tex }}}\par
+  \vspace{2.7pt}
+  {\small
+    {% if candidate.phone %}{{ candidate.phone|tex }}{% endif %}
+    {% if candidate.get('age') %}{% if candidate.phone %}\quad|\quad {% endif %}{{ candidate.age|tex }}{% endif %}
+    {% if candidate.email %}{% if candidate.phone or candidate.get('age') %}\quad|\quad{% endif %}\href{mailto:{{ candidate.email|tex }}}{ {{- candidate.email|tex -}} }{% endif %}
+    {% if candidate.location %}{% if candidate.phone or candidate.get('age') or candidate.email %}\quad|\quad {% endif %}{{ candidate.location|tex }}{% endif %}
+  }\par
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.17\linewidth}
+  \raggedleft
+  \includegraphics[width=2.10cm,height=2.75cm,keepaspectratio]{avatar.png}
+\end{minipage}
+{% else %}
+{\fontsize{19.5pt}{21pt}\selectfont\bfseries {{ candidate.name|tex }}}\par
+\vspace{1.3pt}
+{\fontsize{10.5pt}{12pt}\selectfont\color{navy}{{ candidate.get('target_role')|default(job.title, true)|tex }}}\par
+\vspace{2.7pt}
+{\small
+  {% if candidate.phone %}{{ candidate.phone|tex }}{% endif %}
+  {% if candidate.get('age') %}{% if candidate.phone %}\quad|\quad {% endif %}{{ candidate.age|tex }}{% endif %}
+  {% if candidate.email %}{% if candidate.phone or candidate.get('age') %}\quad|\quad{% endif %}\href{mailto:{{ candidate.email|tex }}}{ {{- candidate.email|tex -}} }{% endif %}
+  {% if candidate.location %}{% if candidate.phone or candidate.get('age') or candidate.email %}\quad|\quad {% endif %}{{ candidate.location|tex }}{% endif %}
+}\par
+{% endif %}
+
+{% if resume.summary %}
+\cvsection{专业概述}
+\begin{itemize}
+  \item {{ resume.summary|tex }}
+\end{itemize}
+{% endif %}
+
+{% if resume.education %}
+\cvsection{教育背景}
+{% for item in resume.education %}
+\datedheading{ {{- item.institution|tex }}{% if item.degree %}｜{{ item.degree|tex }}{% endif %} }{ {{- item.dates|tex -}} }
+{% if not loop.last %}\vspace{0.3pt}{% endif %}
+{% endfor %}
+{% endif %}
+
+{% if resume.projects %}
+\cvsection{项目经历}
+{% for item in resume.projects %}
+\datedheading{ {{- item.name|tex -}} }{}
+{% if item.technologies %}\techline{ {% for tech in item.technologies %}{{ tech|tex }}{% if not loop.last %}、{% endif %}{% endfor %} }{% endif %}
+\begin{itemize}
+{% for bullet in item.bullets %}  \item {{ bullet|tex }}
+{% endfor %}\end{itemize}
+{% endfor %}
+{% endif %}
+
+{% if resume.experience %}
+\cvsection{相关经历}
+{% for item in resume.experience %}
+\datedheading{ {{- item.organization|tex }}{% if item.title %}｜{{ item.title|tex }}{% endif %} }{ {{- item.dates|tex -}} }
+\begin{itemize}
+{% for bullet in item.bullets %}  \item {{ bullet|tex }}
+{% endfor %}\end{itemize}
+{% endfor %}
+{% endif %}
+
+{% if resume.skills %}
+\cvsection{专业技能}
+\renewcommand{\arraystretch}{1.06}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\color{navy}}p{1.85cm}X@{}}
+综合技能 & {% for skill in resume.skills %}{{ skill|tex }}{% if not loop.last %}、{% endif %}{% endfor %}
+\end{tabularx}
+{% endif %}
+
+\end{document}

@@ -1,0 +1,84 @@
+\documentclass[{{ '11pt' if resume.get('target_role') else '10pt' }},a4paper]{article}
+{% set roomy_layout = resume.get('target_role') and not resume.get('compact') %}
+{% if roomy_layout %}
+\usepackage[top=1.65cm,bottom=1.65cm,left=1.85cm,right=1.85cm]{geometry}
+{% else %}
+\usepackage[margin=1.35cm]{geometry}
+{% endif %}
+\usepackage{fontspec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\setmainfont{texgyreheros-regular.otf}[
+  BoldFont=texgyreheros-bold.otf,
+  ItalicFont=texgyreheros-italic.otf,
+  BoldItalicFont=texgyreheros-bolditalic.otf
+]
+\definecolor{ink}{HTML}{17231F}
+\definecolor{accent}{HTML}{ {{- '183F67' if resume.get('target_role') else '1B7560' -}} }
+\color{ink}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0pt}{}[\vspace{-4pt}\rule{\linewidth}{0.5pt}]
+{% if roomy_layout %}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+\setlist[itemize]{leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt,partopsep=0pt}
+{% else %}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\setlist[itemize]{nosep,leftmargin=*,topsep=2pt}
+{% endif %}
+\begin{document}
+{% if resume.get('target_role') %}
+\raggedright
+{% if roomy_layout %}
+\fontsize{11.5}{16}\selectfont
+{\fontsize{23}{27}\selectfont\bfseries {{ candidate.name|tex }}}\par
+{% else %}
+{\LARGE\bfseries {{ candidate.name|tex }}}\par
+{% endif %}
+{\large\color{accent} {{ resume.target_role|tex }}}\par
+{% if candidate.phone %}{{ candidate.phone|tex }}{% endif %}{% if candidate.phone and candidate.email %} $\cdot$ {% endif %}{% if candidate.email %}\href{mailto:{{ candidate.email|tex }}}{ {{- candidate.email|tex -}} }{% endif %}\par
+{% if resume.education %}{{ resume.education[0].institution|tex }} $\cdot$ {{ resume.education[0].degree|tex }}{% endif %}\par
+{% else %}
+\begin{center}
+  {\LARGE\bfseries {{ candidate.name|tex }}}\\[3pt]
+  {{ candidate.location|tex }}{% if candidate.email %} $\cdot$ \href{mailto:{{ candidate.email|tex }}}{ {{- candidate.email|tex -}} }{% endif %}{% if candidate.phone %} $\cdot$ {{ candidate.phone|tex }}{% endif %}
+\end{center}
+{% endif %}
+
+{% if resume.summary %}\section*{Profile}
+{{ resume.summary|tex }}
+{% endif %}
+
+{% if resume.education and not resume.get('target_role') %}\section*{Education}
+{% for item in resume.education %}\textbf{ {{- item.institution|tex -}} } \hfill {{ item.dates|tex }}\\
+{{ item.degree|tex }}
+{% endfor %}{% endif %}
+
+{% if resume.experience %}\section*{Experience}
+{% for item in resume.experience %}\textbf{ {{- item.title|tex -}} } $\cdot$ {{ item.organization|tex }} \hfill {{ item.dates|tex }}
+\begin{itemize}
+{% for bullet in item.bullets %}\item {{ bullet|tex }}
+{% endfor %}\end{itemize}
+{% if roomy_layout and not loop.last %}\smallskip{% endif %}
+{% endfor %}{% endif %}
+
+{% if resume.projects %}\section*{Projects}
+{% for item in resume.projects %}\textbf{ {{- item.name|tex -}} }{% if item.technologies %} \hfill \textit{ {{- item.technologies|join(' / ')|tex -}} }{% endif %}
+\begin{itemize}
+{% for bullet in item.bullets %}\item {{ bullet|tex }}
+{% endfor %}\end{itemize}
+{% if roomy_layout and not loop.last %}\smallskip{% endif %}
+{% endfor %}{% endif %}
+
+{% if resume.skills %}
+{% if resume.get('target_role') %}
+\medskip\textbf{Skills}\enspace
+{% else %}\section*{Skills}
+{% endif %}
+{% for skill in resume.skills %}{{ skill|tex }}{% if not loop.last %} $\cdot$ {% endif %}{% endfor %}
+{% endif %}
+\end{document}

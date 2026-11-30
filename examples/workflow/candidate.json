@@ -1,0 +1,33 @@
+{
+  "_notice": "Fictional demonstration data. Replace all personal details and claims with your own verified evidence.",
+  "candidate": {
+    "name": "Demo Candidate",
+    "email": "candidate@example.com",
+    "location": "Example City",
+    "school": "Example University",
+    "degree": "Master of Software Engineering",
+    "graduation": "",
+    "facts": [
+      {"fact_id": "F1", "claim": "Built a Python FastAPI retrieval service with citations to source documents.", "verified": true},
+      {"fact_id": "F2", "claim": "Added deterministic tests for missing evidence and malformed input.", "verified": true},
+      {"fact_id": "F3", "claim": "Packaged a local application with Docker and documented its setup workflow.", "verified": true},
+      {"fact_id": "F4", "claim": "Created a test report that links each requirement to its supporting evidence.", "verified": true}
+    ]
+  },
+  "experience": [],
+  "projects": [
+    {"name": "Evidence Search Demo", "fact_ids": ["F1", "F2", "F3"], "required_fact_ids": ["F1"]},
+    {"name": "Quality Report Demo", "fact_ids": ["F4"]}
+  ],
+  "skills": {"Python / FastAPI": ["F1"], "Testing": ["F2", "F4"], "Docker": ["F3"]},
+  "finance_facts": [
+    {"fact_id": "Q1", "claim": "Retrieved filing passages with page citations and abstained when synthetic evidence was insufficient.", "verified": true},
+    {"fact_id": "Q2", "claim": "Evaluated a prediction baseline with rolling splits and leakage checks on synthetic returns.", "verified": true},
+    {"fact_id": "Q3", "claim": "Compared a strategy and a buy-and-hold baseline with shared synthetic data and transaction costs.", "verified": true}
+  ],
+  "finance_projects": [
+    {"name": "Filing Evidence Lab", "fact_ids": ["Q1"]},
+    {"name": "Quant Research Lab", "fact_ids": ["Q2"]},
+    {"name": "Strategy Replay Lab", "fact_ids": ["Q3"]}
+  ]
+}
