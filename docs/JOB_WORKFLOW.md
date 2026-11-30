@@ -94,3 +94,17 @@ python -m app.job_workflow --root ../.local/workflow mark <岗位ID> skipped --n
 把个人资料和输出放到 `.local/` 或仓库之外。Git 默认排除本地资料、台账、生成简历、日志、数据库和密钥文件；提交前仍需检查自己新增的路径。网页默认资料是虚构示例，用户自己的浏览器草稿保存在该浏览器本地，不随 Git 上传。
 
 后端回归覆盖资料引用、去重、指纹失效、文件缺失、旧 PDF 保留、并发运行、人工状态优先、租约过期、旧台账迁移、中英文与金融三项目保留。测试使用临时数据和模拟编译；真实 PDF 需要另行安装 XeLaTeX/latexmk 或 Tectonic。
+
+## 每日 12:00 定时搜岗与人工审批（0 Token）
+
+仓库内置 `.github/workflows/daily-job-scout.yml`（每天北京时间 12:00 / UTC 04:00 运行，也支持在 GitHub Actions 页面手动触发）和跨平台 CLI `backend/app/job_scout.py`：
+
+- 仅通过公开招聘接口（Greenhouse / Lever / Ashby / Remotive）和可选的本地 CSV（如飞书多维表格导出的 CSV）拉取岗位，全程 **0 LLM Token 消耗**。
+- 面向应届/校招/实习岗位，按 **深圳优先 > 香港 > 大陆其他城市 > 澳大利亚 > 远程** 排序，跨天去重后输出 `daily_report.md` 与 `openings.json`。
+- 所有搜寻结果默认 **`prepare: false`**，不会自动生成简历。经人工查看日报并确认岗位 ID 后，在本机执行审批并生成：
+
+```bash
+cd backend
+python -m app.job_scout run --config ../examples/workflow/scout_config.json --out ../.local/scout --csv /path/to/feishu_export.csv
+python -m app.job_scout approve --openings ../.local/scout/openings.json --ids <ID1>,<ID2> --run-intake --root ../.local/workflow
+```

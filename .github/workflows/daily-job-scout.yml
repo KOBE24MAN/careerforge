@@ -1,0 +1,90 @@
+name: Daily Job Scout (12:00 CST)
+
+on:
+  schedule:
+    # 04:00 UTC = 12:00 Asia/Shanghai (Beijing Time) every day
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      config_path:
+        description: 'Relative path to scout_config.json'
+        required: false
+        default: 'examples/workflow/scout_config.json'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-job-scout
+  cancel-in-progress: true
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend runtime dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Restore seen job history
+        uses: actions/cache@v4
+        with:
+          path: .local/scout/seen.json
+          key: job-scout-seen-${{ github.run_id }}
+          restore-keys: |
+            job-scout-seen-
+
+      - name: Run zero-token daily job scout
+        id: scout
+        working-directory: backend
+        env:
+          CONFIG_PATH: ${{ inputs.config_path || 'examples/workflow/scout_config.json' }}
+        run: |
+          RUN_DATE=$(TZ=Asia/Shanghai date +%Y-%m-%d)
+          echo "run_date=$RUN_DATE" >> "$GITHUB_OUTPUT"
+          SUMMARY=$(python -m app.job_scout run \
+            --config "../$CONFIG_PATH" \
+            --out ../.local/scout \
+            --seen ../.local/scout/seen.json \
+            --date "$RUN_DATE")
+          echo "$SUMMARY"
+          NEW_COUNT=$(python -c 'import json,sys; print(json.loads(sys.argv[1])["new"])' "$SUMMARY")
+          MATCHED_COUNT=$(python -c 'import json,sys; print(json.loads(sys.argv[1])["matched"])' "$SUMMARY")
+          SHENZHEN_COUNT=$(python -c 'import json,sys; print(json.loads(sys.argv[1])["shenzhen"])' "$SUMMARY")
+          echo "new_count=$NEW_COUNT" >> "$GITHUB_OUTPUT"
+          echo "matched_count=$MATCHED_COUNT" >> "$GITHUB_OUTPUT"
+          echo "shenzhen_count=$SHENZHEN_COUNT" >> "$GITHUB_OUTPUT"
+          cat ../.local/scout/daily_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload openings.json and daily report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-jobs-${{ steps.scout.outputs.run_date }}
+          path: |
+            .local/scout/openings.json
+            .local/scout/daily_report.md
+            .local/scout/summary.json
+          retention-days: 14
+
+      - name: Publish daily digest GitHub Issue
+        if: steps.scout.outputs.new_count != '0' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_DATE: ${{ steps.scout.outputs.run_date }}
+          NEW_COUNT: ${{ steps.scout.outputs.new_count }}
+          SHENZHEN_COUNT: ${{ steps.scout.outputs.shenzhen_count }}
+        run: |
+          gh label create "daily-job-scout" --description "Automated daily job scouting digest" --color "0D6B4D" || true
+          TITLE="[每日岗位日报] ${RUN_DATE}（深圳 ${SHENZHEN_COUNT} 个 | 新增 ${NEW_COUNT} 个）"
+          gh issue create \
+            --title "$TITLE" \
+            --label "daily-job-scout" \
+            --body-file .local/scout/daily_report.md

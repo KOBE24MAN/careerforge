@@ -1,0 +1,132 @@
+{
+  "require_level_match": true,
+  "max_results": 60,
+  "level_keywords": [
+    "intern",
+    "internship",
+    "graduate",
+    "new grad",
+    "campus",
+    "entry level",
+    "junior",
+    "2026",
+    "2027",
+    "应届",
+    "校招",
+    "实习",
+    "毕业生",
+    "管培"
+  ],
+  "domain_keywords": [
+    "software",
+    "backend",
+    "full stack",
+    "fullstack",
+    "ai",
+    "llm",
+    "agent",
+    "ml",
+    "machine learning",
+    "nlp",
+    "rag",
+    "data",
+    "infra",
+    "infrastructure",
+    "quant",
+    "research",
+    "python",
+    "golang",
+    "c++",
+    "typescript",
+    "platform",
+    "算法",
+    "后端",
+    "开发",
+    "人工智能",
+    "大模型",
+    "数据",
+    "量化",
+    "研发",
+    "工程"
+  ],
+  "exclude_keywords": [
+    "staff ",
+    "principal",
+    "director",
+    "vice president",
+    "vp ",
+    "head of",
+    "senior manager",
+    "distinguished",
+    "总监",
+    "资深专家"
+  ],
+  "location_buckets": {
+    "shenzhen": ["shenzhen", "深圳"],
+    "hong_kong": ["hong kong", "香港", "hongkong"],
+    "mainland_china": [
+      "beijing",
+      "shanghai",
+      "hangzhou",
+      "guangzhou",
+      "chengdu",
+      "suzhou",
+      "nanjing",
+      "china",
+      "北京",
+      "上海",
+      "杭州",
+      "广州",
+      "成都",
+      "苏州",
+      "南京"
+    ],
+    "australia": [
+      "perth",
+      "sydney",
+      "melbourne",
+      "brisbane",
+      "canberra",
+      "adelaide",
+      "australia",
+      "澳大利亚",
+      "澳洲",
+      "悉尼",
+      "墨尔本",
+      "珀斯"
+    ],
+    "remote": ["remote", "anywhere", "worldwide", "distributed", "远程"]
+  },
+  "location_weights": {
+    "shenzhen": 100,
+    "hong_kong": 80,
+    "mainland_china": 65,
+    "australia": 55,
+    "remote": 40
+  },
+  "sources": {
+    "greenhouse": [
+      "airwallex",
+      "canva",
+      "databricks",
+      "stripe",
+      "cloudflare",
+      "imc",
+      "citadel",
+      "janestreet",
+      "anthropic",
+      "figma",
+      "gitlab"
+    ],
+    "lever": [
+      "palantir"
+    ],
+    "ashby": [
+      "openai",
+      "notion",
+      "perplexity"
+    ],
+    "remotive": true,
+    "csv_files": []
+  }
+}
