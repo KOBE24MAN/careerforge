@@ -168,3 +168,66 @@ async def test_run_scout_writes_report_and_tracks_seen_across_runs(tmp_path, mon
     second = await scout.run_scout(cfg, out_dir, "2026-12-01", extra_csv=csv_file)
     assert second["matched"] == 1
     assert second["new"] == 0
+    html_report = (out_dir / "daily_report.html").read_text(encoding="utf-8")
+    assert "CareerForge 每日岗位日报" in html_report
+    assert "大模型应用实习生" in html_report
+    assert "Salary" in html_report
+
+
+def test_salary_extraction_and_double_escaped_html_jd_summary():
+    assert scout.extract_salary("Compensation range is $135,000 - $155,000 USD annually.") == "$135,000 - $155,000 USD"
+    assert scout.extract_salary("Intern pay: $57/hr to $61/hr depending on level.") == "$57/hr - $61/hr"
+    assert scout.extract_salary("深圳后端校招，薪资 25k-40k*16薪。") == "25k-40k*16薪"
+    assert scout.extract_salary("Competitive compensation package.") == "未注明"
+    assert scout.extract_salary("This is a 10-12 weeks internship program in Sydney.") == "未注明"
+
+    raw_html = (
+        "&lt;p&gt;About the Position&lt;/p&gt;"
+        "&lt;p&gt;As a Software Engineer Intern, you will build low-latency Python and C++ systems.&lt;/p&gt;"
+        "&lt;p&gt;You will collaborate with researchers on LLM evaluation pipelines.&lt;/p&gt;"
+    )
+    summary = scout.summarize_jd(raw_html)
+    assert "<p>" not in summary
+    assert "Python and C++ systems" in summary
+
+
+@pytest.mark.asyncio
+async def test_feishu_bitable_url_parser_and_api_fetcher():
+    url = "https://example.feishu.cn/base/V24sbhVkCaJyhJs2zLWcQJNrnec?table=tblMKWxJGIPhcDbw&view=vew08VThHa"
+    assert scout.parse_feishu_bitable_url(url) == (
+        "V24sbhVkCaJyhJs2zLWcQJNrnec",
+        "tblMKWxJGIPhcDbw",
+        "vew08VThHa",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/tenant_access_token/internal"):
+            return httpx.Response(200, json={"code": 0, "tenant_access_token": "t-demo"})
+        if "/bitable/v1/apps/V24sbhVkCaJyhJs2zLWcQJNrnec/tables/tblMKWxJGIPhcDbw/records" in request.url.path:
+            assert request.headers["Authorization"] == "Bearer t-demo"
+            assert request.url.params.get("view_id") == "vew08VThHa"
+            return httpx.Response(200, json={
+                "code": 0,
+                "data": {
+                    "has_more": False,
+                    "items": [{
+                        "fields": {
+                            "公司名称": [{"text": "深圳大模型科技"}],
+                            "岗位名称": "2026届 AI Infra 工程师",
+                            "工作城市": "深圳",
+                            "薪资": "30k-45k",
+                            "投递链接": {"link": "https://jobs.example.com/sz-ai", "text": "网申入口"},
+                            "岗位描述": "负责大模型推理与评测基础设施开发，要求熟悉 Python 和 Linux。",
+                        }
+                    }],
+                },
+            })
+        return httpx.Response(404)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        jobs = await scout.fetch_feishu_bitable(client, url, "cli_demo", "secret_demo")
+    assert len(jobs) == 1
+    assert jobs[0].company == "深圳大模型科技"
+    assert jobs[0].location == "深圳"
+    assert jobs[0].salary == "30k-45k"
+    assert jobs[0].source_url == "https://jobs.example.com/sz-ai"

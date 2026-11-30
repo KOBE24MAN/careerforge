@@ -47,6 +47,9 @@ jobs:
         working-directory: backend
         env:
           CONFIG_PATH: ${{ inputs.config_path || 'examples/workflow/scout_config.json' }}
+          FEISHU_APP_ID: ${{ secrets.FEISHU_APP_ID }}
+          FEISHU_APP_SECRET: ${{ secrets.FEISHU_APP_SECRET }}
+          FEISHU_BITABLE_URL: ${{ secrets.FEISHU_BITABLE_URL }}
         run: |
           RUN_DATE=$(TZ=Asia/Shanghai date +%Y-%m-%d)
           echo "run_date=$RUN_DATE" >> "$GITHUB_OUTPUT"
@@ -64,13 +67,14 @@ jobs:
           echo "shenzhen_count=$SHENZHEN_COUNT" >> "$GITHUB_OUTPUT"
           cat ../.local/scout/daily_report.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload openings.json and daily report artifact
+      - name: Upload openings.json and daily reports (MD + HTML)
         uses: actions/upload-artifact@v4
         with:
           name: daily-jobs-${{ steps.scout.outputs.run_date }}
           path: |
             .local/scout/openings.json
             .local/scout/daily_report.md
+            .local/scout/daily_report.html
             .local/scout/summary.json
           retention-days: 14
 
